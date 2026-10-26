@@ -1,11 +1,6 @@
-import type { UserInfo } from '@/types/user'
-import type { TokenInfo } from '@/types/auth'
-
-/**
- * Token Cookie Keys
- */
-const TOKEN_KEY = 'sai_access_token'
-const REFRESH_TOKEN_KEY = 'sai_refresh_token'
+import type { UserInfo } from '~/types/user'
+import type { TokenInfo } from '~/types/auth'
+import { TOKEN_KEY, REFRESH_TOKEN_KEY, memoryAccessToken, getClientCookie, setClientCookie, removeClientCookie } from '~/utils/auth'
 
 /**
  * User State Interface
@@ -56,8 +51,13 @@ export function useUser() {
    * @param tokenInfo - Token information from login API
    */
   function setTokenInfo(tokenInfo: TokenInfo) {
+    memoryAccessToken.value = tokenInfo.access_token
     accessToken.value = tokenInfo.access_token
     refreshToken.value = tokenInfo.refresh_token
+    if (import.meta.client) {
+      setClientCookie(TOKEN_KEY, tokenInfo.access_token)
+      setClientCookie(REFRESH_TOKEN_KEY, tokenInfo.refresh_token)
+    }
   }
 
   /**
@@ -66,7 +66,11 @@ export function useUser() {
    * @param value - Access token value
    */
   function setToken(value: string) {
+    memoryAccessToken.value = value
     accessToken.value = value
+    if (import.meta.client) {
+      setClientCookie(TOKEN_KEY, value)
+    }
   }
 
   /**
@@ -74,8 +78,22 @@ export function useUser() {
    *
    * @returns Access token or null
    */
-  function getToken() {
-    return accessToken.value
+  function getToken(): string | null {
+    if (memoryAccessToken.value) {
+      return memoryAccessToken.value
+    }
+    if (accessToken.value) {
+      memoryAccessToken.value = accessToken.value
+      return accessToken.value
+    }
+    if (import.meta.client) {
+      const fromDoc = getClientCookie(TOKEN_KEY)
+      if (fromDoc) {
+        memoryAccessToken.value = fromDoc
+        return fromDoc
+      }
+    }
+    return null
   }
 
   /**
@@ -91,19 +109,39 @@ export function useUser() {
    * Clear all tokens (logout cleanup)
    */
   function clearToken() {
+    memoryAccessToken.value = null
     accessToken.value = null
     refreshToken.value = null
+    if (import.meta.client) {
+      removeClientCookie(TOKEN_KEY)
+      removeClientCookie(REFRESH_TOKEN_KEY)
+    }
+  }
+
+  /**
+   * 清空登录态（本地状态 + token）
+   *
+   * token 失效时必须一并清除：否则 `isLoggedIn` 会因为「cookie 里还留着 token」
+   * 而一直返回 true，界面始终显示为已登录。
+   */
+  function resetAuthState() {
+    userState.value.isLoggedIn = false
+    userState.value.user = null
+    clearToken()
   }
 
   /**
    * Fetch user information from API
    *
-   * Automatically redirects to login page if token is invalid or API call fails.
+   * 本函数只负责同步登录态，不负责跳转。
+   * 路由级跳转统一交给 `app/middleware/auth.ts` 处理，
+   * 避免 composable 在任意调用点产生意料之外的跳转副作用。
    *
-   * @returns User information or null if not authenticated
+   * @returns User information or null if not authenticated or token rejected
    */
   async function fetchUserInfo() {
-    if (!accessToken.value) {
+    const token = getToken()
+    if (!token) {
       userState.value.isLoggedIn = false
       userState.value.user = null
       return null
@@ -116,17 +154,13 @@ export function useUser() {
         userState.value.isLoggedIn = true
         userState.value.user = res.data
         return res.data
-      } else {
-        userState.value.isLoggedIn = false
-        userState.value.user = null
-        navigateTo('/login')
-        return null
       }
+      // 业务码非 200：token 已失效
+      resetAuthState()
+      return null
     } catch (error) {
       console.error('Failed to fetch user info:', error)
-      userState.value.isLoggedIn = false
-      userState.value.user = null
-      navigateTo('/login')
+      resetAuthState()
       return null
     } finally {
       userState.value.loading = false
@@ -152,11 +186,9 @@ export function useUser() {
    *
    * Clears user state, removes tokens, and redirects to login page.
    */
-  function logout() {
-    userState.value.isLoggedIn = false
-    userState.value.user = null
-    clearToken()
-    navigateTo('/login')
+  async function logout() {
+    resetAuthState()
+    await navigateTo('/login')
   }
 
   /**
@@ -172,7 +204,11 @@ export function useUser() {
   }
 
   // Computed properties with readonly protection
-  const isLoggedIn = computed(() => userState.value.isLoggedIn || !!accessToken.value)
+
+  // 只反映「服务端确认过」的登录态。
+  // 此前写成 `userState.isLoggedIn || !!accessToken.value`，token 过期后
+  // 界面仍会一直显示已登录，必须等用户手动刷新才恢复。
+  const isLoggedIn = computed(() => userState.value.isLoggedIn)
   const user = computed(() => userState.value.user)
   const loading = computed(() => userState.value.loading)
 

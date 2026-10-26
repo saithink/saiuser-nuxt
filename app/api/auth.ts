@@ -1,4 +1,4 @@
-import type { Captcha, LoginParams, RegisterParams, ResetPasswordParams, TokenInfo } from '~/types/auth'
+import type { Captcha, LoginParams, RegisterParams, ResetPasswordParams, SendPhoneCodeParams, PhoneLoginParams, TokenInfo } from '~/types/auth'
 
 /**
  * Authentication API Module
@@ -74,6 +74,26 @@ export function useAuthApi() {
   }
 
   /**
+   * Send phone SMS verification code
+   *
+   * @param data - Phone number and graphical captcha
+   * @returns API response
+   */
+  async function sendPhoneCode(data: SendPhoneCodeParams) {
+    return api.post('/common/index/sendCode', data)
+  }
+
+  /**
+   * Login or auto-register via mobile phone SMS code
+   *
+   * @param data - Phone number and mobile code
+   * @returns Token information
+   */
+  async function phoneLogin(data: PhoneLoginParams) {
+    return api.post<TokenInfo>('/common/index/phoneLogin', data)
+  }
+
+  /**
    * Register a new user account
    *
    * @param data - Registration parameters (username, password, email, etc.)
@@ -88,18 +108,6 @@ export function useAuthApi() {
    *
    * @param data - Login credentials (username/email and password)
    * @returns Token information with access_token and refresh_token
-   *
-   * @example
-   * ```ts
-   * const authApi = useAuthApi()
-   * const response = await authApi.login({
-   *   username: 'user@example.com',
-   *   password: 'password123'
-   * })
-   * if (response.code === 200) {
-   *   const { access_token } = response.data
-   * }
-   * ```
    */
   async function login(data: LoginParams) {
     return api.post<TokenInfo>('/common/index/accountLogin', data)
@@ -115,6 +123,67 @@ export function useAuthApi() {
     return api.post('/common/index/emailReset', data)
   }
 
+  /**
+   * Get GitHub OAuth authorize URL
+   *
+   * @param redirectUrl - Frontend callback page URL (absolute)
+   * @returns OAuth authorize URL with state
+   */
+  async function githubOauth(redirectUrl: string) {
+    return api.post<{ url: string } | string>('/common/index/githubOauth', { url: redirectUrl })
+  }
+
+  /**
+   * Login via GitHub authorization code
+   *
+   * @param code - Authorization code from GitHub callback
+   * @param redirectUri - Must match the redirect_uri used to fetch the token
+   * @returns Token information
+   */
+  async function githubLogin(code: string, redirectUri: string) {
+    return api.post<TokenInfo>('/common/index/githubLogin', { code, redirect_uri: redirectUri })
+  }
+
+  /**
+   * Get Gitee OAuth authorize URL
+   *
+   * @param redirectUrl - Frontend callback page URL (absolute)
+   * @returns OAuth authorize URL with state
+   */
+  async function giteeOauth(redirectUrl: string) {
+    return api.post<{ url: string } | string>('/common/index/giteeOauth', { url: redirectUrl })
+  }
+
+  /**
+   * Login via Gitee authorization code
+   *
+   * @param code - Authorization code from Gitee callback
+   * @param redirectUri - Must match the redirect_uri used to fetch the token
+   * @returns Token information
+   */
+  async function giteeLogin(code: string, redirectUri: string) {
+    return api.post<TokenInfo>('/common/index/giteeLogin', { code, redirect_uri: redirectUri })
+  }
+
+  /**
+   * 获取服务产品列表
+   */
+  async function getProducts() {
+    return api.get<Array<{
+      id: number
+      name: string
+      title?: string
+      points: number
+      original_price?: string
+      features?: string
+      is_highlight?: number
+      badge?: string
+      button_text?: string
+      sort?: number
+      status?: number
+    }>>('/common/index/products')
+  }
+
   return {
     protocol,
     siteInfo,
@@ -122,8 +191,15 @@ export function useAuthApi() {
     captcha,
     sendEmail,
     sendForgotEmail,
+    sendPhoneCode,
+    phoneLogin,
     register,
     login,
-    resetPassword
+    resetPassword,
+    githubOauth,
+    githubLogin,
+    giteeOauth,
+    giteeLogin,
+    getProducts
   }
 }

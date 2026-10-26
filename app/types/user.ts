@@ -15,6 +15,7 @@ export interface UserInfo {
   mobile?: string
   email?: string
   avatar?: string
+  points_balance?: number
   [key: string]: unknown
 }
 
@@ -39,13 +40,6 @@ export interface PointsLog {
   create_time: string
 }
 
-// 用户统计数据
-export interface UserStats {
-  points_balance: number
-  order_count: number
-  cost_points: number
-}
-
 // 开发者申请信息
 export interface DeveloperApplication {
   id?: number
@@ -63,4 +57,27 @@ export interface DeveloperApplication {
   reject_reason?: string // 拒绝原因
   create_time?: string
   update_time?: string
+}
+
+// 账户绑定信息
+export interface AccountBindInfo {
+  email: {
+    is_bind: boolean
+    email: string
+  }
+  mobile: {
+    is_bind: boolean
+    mobile: string
+  }
+  has_password: boolean
+  github: {
+    is_bind: boolean
+    bind_time: string | null
+    openid: string
+  }
+  gitee: {
+    is_bind: boolean
+    bind_time: string | null
+    openid: string
+  }
 }

@@ -1,4 +1,4 @@
-import type { LoginLog, PointsLog, UserInfo } from '~/types/user'
+import type { LoginLog, PointsLog, UserInfo, AccountBindInfo } from '~/types/user'
 import type { ApiPage, PageParams } from '~/types'
 
 /**
@@ -68,6 +68,54 @@ export function useUserApi() {
     return api.get<number | string>('/user/user/getIntegral')
   }
 
+  /**
+   * 获取账号绑定状态
+   */
+  async function getBindInfo() {
+    return api.get<AccountBindInfo>('/user/user/bindInfo')
+  }
+
+  /**
+   * 绑定第三方账号
+   */
+  async function bindThird(data: { type: string, code: string, redirect_uri?: string }) {
+    return api.post<{ type: string, openid: string, nickname?: string }>('/user/user/bindThird', data)
+  }
+
+  /**
+   * 解绑第三方账号
+   */
+  async function unbindThird(type: string) {
+    return api.post('/user/user/unbindThird', { type })
+  }
+
+  /**
+   * 绑定安全邮箱
+   */
+  async function bindEmail(data: { email: string, code: string }) {
+    return api.post('/user/user/bindEmail', data)
+  }
+
+  /**
+   * 绑定安全手机
+   */
+  async function bindMobile(data: { mobile: string, code: string }) {
+    return api.post('/user/user/bindMobile', data)
+  }
+
+  /**
+   * 积分兑换服务产品
+   */
+  async function exchangeProduct(productId: number) {
+    return api.post<{
+      order_id: number
+      order_no: string
+      product_name: string
+      points_spent: number
+      points_balance: number
+    }>('/user/user/exchangeProduct', { product_id: productId })
+  }
+
   return {
     userInfo,
     clearCache,
@@ -76,6 +124,12 @@ export function useUserApi() {
     updatePassword,
     getLoginLogs,
     getPointsLogs,
-    getIntegral
+    getIntegral,
+    getBindInfo,
+    bindThird,
+    unbindThird,
+    bindEmail,
+    bindMobile,
+    exchangeProduct
   }
 }

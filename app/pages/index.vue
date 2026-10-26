@@ -4,7 +4,8 @@ import webman from '~/assets/image/webman.png'
 
 // 页面数据直接定义
 const page = {
-  title: '<span class="text-primary">SaiAdmin</span> 快速构建网站系统',
+  highlight: 'SaiAdmin',
+  title: '快速构建网站系统',
   description: '使用Vue3 强大的前端框架、Webman高效率的后端框架，构建快速、美观、稳定的管理后台。',
   seo: {
     title: 'SaiAdmin,Webman,Element Plus,webman前后端分离',
@@ -16,7 +17,7 @@ const page = {
         label: '开始使用',
         icon: 'i-lucide-arrow-right',
         trailing: true,
-        to: '/docs',
+        to: '/signup',
         size: 'xl' as const
       },
       {
@@ -117,7 +118,7 @@ const page = {
     links: [
       {
         label: '开始构建',
-        to: '/docs',
+        to: '/signup',
         trailingIcon: 'i-lucide-arrow-right'
       },
       {
@@ -155,7 +156,8 @@ useSeoMeta({
       </template>
 
       <template #title>
-        <span v-html="page.title" />
+        <span class="text-primary">{{ page.highlight }}</span>
+        {{ page.title }}
       </template>
 
       <PromotionalVideo />

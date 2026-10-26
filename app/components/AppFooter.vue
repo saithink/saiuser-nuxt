@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import type { SiteInfo } from '~/types/cms'
+import { useAuthApi } from '~/api/auth'
+
 const columns = [{
   label: '使用指南',
   children: [{
     label: '帮助中心'
   }, {
     label: '文档',
-    to: '/docs',
+    to: 'https://saithink.top/',
     target: '_blank'
   }, {
     label: '更新日志',
@@ -48,72 +51,56 @@ const columns = [{
   }]
 }]
 
-const toast = useToast()
-
-const email = ref('')
-const loading = ref(false)
-
-function onSubmit() {
-  loading.value = true
-  if (!email.value) {
-    toast.add({
-      title: '订阅失败!',
-      description: '请输入邮件地址。',
-      color: 'error'
-    })
-    return
+/**
+ * 站点配置（版权信息 / 备案号）由后台「站点配置」维护，
+ * 经前台接口 /common/index/siteInfo 读取。
+ *
+ * 页脚被 default 布局与 error.vue 复用，接口异常时静默降级为空，
+ * 不能阻塞页面渲染，因此用 lazy + 捕获错误的方式取数。
+ */
+const { data: siteInfo } = await useAsyncData('site-info', async () => {
+  try {
+    const res = await useAuthApi().siteInfo()
+    return (res.data ?? null) as SiteInfo | null
+  } catch {
+    // 后端不可达或站点信息未配置时，页脚仅展示固定版权文案
+    return null
   }
+}, {
+  // 配置类数据基本不变，避免客户端导航重复请求
+  lazy: true,
+  dedupe: 'defer'
+})
 
-  toast.add({
-    title: '订阅成功!',
-    description: '您已成功订阅项目最新信息。',
-    color: 'success'
-  })
-}
+const copyright = computed(() => siteInfo.value?.site_copyright || '')
+const recordNumber = computed(() => siteInfo.value?.site_record_number || '')
 </script>
 
 <template>
   <USeparator
-    icon="i-simple-icons-nuxtdotjs"
+    icon="i-simple-icons-nuxt"
     class="h-px"
   />
 
   <UFooter :ui="{ top: 'border-b border-default' }">
     <template #top>
       <UContainer>
-        <UFooterColumns :columns="columns">
-          <template #right>
-            <form @submit.prevent="onSubmit">
-              <UFormField
-                name="email"
-                label="订阅项目最新信息"
-                size="lg"
-              >
-                <UInput
-                  v-model="email"
-                  type="email"
-                  class="w-full"
-                  placeholder="输入邮件地址"
-                >
-                  <template #trailing>
-                    <UButton
-                      type="submit"
-                      size="xs"
-                      color="neutral"
-                      label="订阅"
-                    />
-                  </template>
-                </UInput>
-              </UFormField>
-            </form>
-          </template>
-        </UFooterColumns>
+        <UFooterColumns :columns="columns" />
       </UContainer>
     </template>
 
     <template #left>
       <p class="text-muted text-sm">
-        Copyright © 2020-{{ new Date().getFullYear() }}. All rights reserved.
+        © {{ new Date().getFullYear() }}. <template v-if="copyright">
+          {{ copyright }}
+        </template> 版权所有 <template v-if="recordNumber">
+          |
+          <a
+            href="https://beian.miit.gov.cn/"
+            target="_blank"
+            class="text-muted hover:text-primary"
+          >{{ recordNumber }}</a>
+        </template>
       </p>
     </template>
 

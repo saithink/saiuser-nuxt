@@ -3,6 +3,21 @@ import * as z from 'zod'
 import type { FormSubmitEvent } from '@nuxt/ui'
 import { useAuthApi } from '~/api/auth'
 
+// UAuthForm 表单字段（对齐 @nuxt/ui 的 AuthFormField 输入类字段）
+interface AuthFormFieldItem {
+  name: string
+  type: 'hidden' | 'password'
+  label?: string
+  placeholder?: string
+  required?: boolean
+}
+
+// 步骤2 表单数据；步骤1 的输入框通过 #validation 插槽手动绑定，不参与表单字段
+interface ForgotPasswordFormData {
+  password?: string
+  passwordConfirm?: string
+}
+
 definePageMeta({
   layout: 'auth'
 })
@@ -25,40 +40,14 @@ const formState = reactive({
   passwordConfirm: ''
 })
 
-// 图片验证码相关状态
-const captchaImage = ref('')
-const captchaId = ref('')
-const captchaLoading = ref(false)
-const captchaCode = ref('')
-
-// 邮件验证码相关状态
+// 图片验证码与邮件验证码倒计时由 composable 统一管理
+const captcha = useCaptcha()
+const countdown = useCountdown(60)
 const emailCode = ref('')
 const emailSending = ref(false)
-const emailCountdown = ref(0)
-let emailTimer: ReturnType<typeof setInterval> | null = null
 
 // 提交状态
 const loading = ref(false)
-
-// 获取图片验证码
-async function refreshCaptcha() {
-  captchaLoading.value = true
-  try {
-    const res = await authApi.captcha()
-    if (res?.data) {
-      captchaImage.value = res.data.image || ''
-      captchaId.value = res.data.uuid || ''
-    }
-  } catch {
-    toast.add({
-      title: '获取验证码失败',
-      description: '请稍后重试',
-      color: 'error'
-    })
-  } finally {
-    captchaLoading.value = false
-  }
-}
 
 // 发送邮件验证码
 async function sendEmailCode() {
@@ -66,7 +55,6 @@ async function sendEmailCode() {
   if (formState.email) {
     formState.email = formState.email.trim()
   }
-  console.log(formState.email)
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
   if (!formState.email || !emailRegex.test(formState.email)) {
     toast.add({
@@ -77,7 +65,7 @@ async function sendEmailCode() {
   }
 
   // 验证图片验证码
-  if (!captchaCode.value || captchaCode.value.length < 4) {
+  if (!captcha.isFilled()) {
     toast.add({
       title: '请先输入图片验证码',
       color: 'error'
@@ -89,8 +77,8 @@ async function sendEmailCode() {
   try {
     const res = await authApi.sendForgotEmail({
       email: formState.email,
-      code: captchaCode.value,
-      uuid: captchaId.value,
+      code: captcha.code,
+      uuid: captcha.uuid,
       type: 'forget'
     })
 
@@ -100,22 +88,14 @@ async function sendEmailCode() {
         description: '验证码已发送到您的邮箱',
         color: 'success'
       })
-      // 开始倒计时
-      emailCountdown.value = 60
-      emailTimer = setInterval(() => {
-        emailCountdown.value--
-        if (emailCountdown.value <= 0) {
-          if (emailTimer) clearInterval(emailTimer)
-          emailTimer = null
-        }
-      }, 1000)
+      countdown.start()
     } else {
       toast.add({
         title: '发送失败',
         description: res?.message || '请稍后重试',
         color: 'error'
       })
-      refreshCaptcha()
+      captcha.refresh()
     }
   } catch (err: unknown) {
     toast.add({
@@ -123,7 +103,7 @@ async function sendEmailCode() {
       description: err instanceof Error ? err.message : '请稍后重试',
       color: 'error'
     })
-    refreshCaptcha()
+    captcha.refresh()
   } finally {
     emailSending.value = false
   }
@@ -131,20 +111,15 @@ async function sendEmailCode() {
 
 // 页面加载时获取验证码
 onMounted(() => {
-  refreshCaptcha()
-})
-
-// 页面卸载时清除定时器
-onUnmounted(() => {
-  if (emailTimer) clearInterval(emailTimer)
+  captcha.refresh()
 })
 
 // 根据步骤动态生成 fields
-const fields = computed(() => {
+const fields = computed<AuthFormFieldItem[]>(() => {
   if (step.value === 1) {
     return [{
       name: '_dummy',
-      type: 'hidden' as const,
+      type: 'hidden',
       label: '',
       required: false
     }]
@@ -152,35 +127,43 @@ const fields = computed(() => {
     return [{
       name: 'password',
       label: '新密码',
-      type: 'password' as const,
+      type: 'password',
       placeholder: '请输入新密码',
       required: true
     }, {
       name: 'passwordConfirm',
       label: '确认密码',
-      type: 'password' as const,
+      type: 'password',
       placeholder: '请再次输入新密码',
       required: true
-    }] as any
+    }]
   }
 })
 
-// 根据步骤动态生成 schema
-const schema = computed(() => {
-  if (step.value === 1) {
-    return z.object({})
-  } else {
-    return z.object({
-      password: z.string({ error: '请输入密码' }).min(6, '密码至少6位'),
-      passwordConfirm: z.string({ error: '请再次输入密码' })
-    }).refine(data => data.password === data.passwordConfirm, {
-      message: '两次输入的密码不一致',
-      path: ['passwordConfirm']
-    })
+// 表单校验规则
+// 步骤1 不渲染密码输入框，因此密码字段设为可选，仅在步骤2 做强校验；
+// 这样整个表单只用一个 schema，避免 UAuthForm 的 schema 联合类型导致提交事件无法推断
+const schema = computed(() => z.object({
+  password: z.string().optional(),
+  passwordConfirm: z.string().optional()
+}).superRefine((data, ctx) => {
+  if (step.value !== 2) {
+    return
   }
-})
+  if (!data.password) {
+    ctx.addIssue({ code: 'custom', path: ['password'], message: '请输入密码' })
+  } else if (data.password.length < 6) {
+    ctx.addIssue({ code: 'custom', path: ['password'], message: '密码至少6位' })
+  }
+  if (!data.passwordConfirm) {
+    ctx.addIssue({ code: 'custom', path: ['passwordConfirm'], message: '请再次输入密码' })
+  }
+  if (data.password && data.passwordConfirm && data.password !== data.passwordConfirm) {
+    ctx.addIssue({ code: 'custom', path: ['passwordConfirm'], message: '两次输入的密码不一致' })
+  }
+}))
 
-async function onSubmit(payload: FormSubmitEvent<any>) {
+async function onSubmit(payload: FormSubmitEvent<ForgotPasswordFormData>) {
   if (step.value === 1) {
     // 步骤1：验证身份
     if (formState.email) {
@@ -195,7 +178,7 @@ async function onSubmit(payload: FormSubmitEvent<any>) {
       return
     }
 
-    if (!captchaCode.value || captchaCode.value.length < 4) {
+    if (!captcha.isFilled()) {
       toast.add({
         title: '请输入图片验证码',
         color: 'error'
@@ -220,8 +203,8 @@ async function onSubmit(payload: FormSubmitEvent<any>) {
     try {
       const res = await authApi.resetPassword({
         email: formState.email,
-        password: payload.data.password,
-        password_confirm: payload.data.passwordConfirm,
+        password: payload.data.password || '',
+        password_confirm: payload.data.passwordConfirm || '',
         email_code: emailCode.value
       })
 
@@ -240,7 +223,7 @@ async function onSubmit(payload: FormSubmitEvent<any>) {
         })
         if (res?.message?.includes('验证码')) {
           step.value = 1
-          refreshCaptcha()
+          captcha.refresh()
         }
       }
     } catch (err: unknown) {
@@ -249,7 +232,7 @@ async function onSubmit(payload: FormSubmitEvent<any>) {
         description: err instanceof Error ? err.message : '网络错误，请稍后重试',
         color: 'error'
       })
-      refreshCaptcha() // 发生错误刷新验证码
+      captcha.refresh() // 发生错误刷新验证码
     } finally {
       loading.value = false
     }
@@ -319,13 +302,13 @@ const submitButton = computed(() => {
             />
             <UButton
               :loading="emailSending"
-              :disabled="emailCountdown > 0 || emailSending"
+              :disabled="countdown.remaining > 0 || emailSending"
               color="primary"
               variant="outline"
               class="min-w-[125px]"
               @click="sendEmailCode"
             >
-              {{ emailCountdown > 0 ? `${emailCountdown}s 后重发` : '发送验证码' }}
+              {{ countdown.remaining > 0 ? `${countdown.remaining}s 后重发` : '发送验证码' }}
             </UButton>
           </div>
         </UFormField>
@@ -339,7 +322,7 @@ const submitButton = computed(() => {
         >
           <div class="flex gap-3 items-center">
             <UInput
-              v-model="captchaCode"
+              v-model="captcha.code"
               placeholder="请输入图片验证码"
               icon="i-lucide-shield-check"
               class="flex-1"
@@ -347,17 +330,17 @@ const submitButton = computed(() => {
             <div
               class="h-10 min-w-[120px] cursor-pointer rounded-md overflow-hidden border border-gray-200 dark:border-gray-700 flex items-center justify-center bg-gray-50 dark:bg-gray-800"
               title="点击刷新验证码"
-              @click="refreshCaptcha"
+              @click="captcha.refresh"
             >
-              <template v-if="captchaLoading">
+              <template v-if="captcha.loading">
                 <UIcon
                   name="i-lucide-loader-2"
                   class="animate-spin text-gray-400"
                 />
               </template>
-              <template v-else-if="captchaImage">
+              <template v-else-if="captcha.image">
                 <img
-                  :src="captchaImage"
+                  :src="captcha.image"
                   alt="验证码"
                   class="h-full w-auto object-contain"
                 >

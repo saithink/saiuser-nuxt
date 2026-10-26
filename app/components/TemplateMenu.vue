@@ -7,10 +7,8 @@
       to: 'https://saithink.top/'
     }, {
       label: '用户中心',
-      to: 'https://saas.saithink.top/',
-      color: 'primary',
-      checked: true,
-      type: 'checkbox'
+      to: '/personal',
+      color: 'primary'
     }]"
     :content="{ align: 'start' }"
     :ui="{ content: 'min-w-fit' }"

@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { useUserApi } from '@/api/user'
-import type { PointsLog } from '@/types/user'
+import { useUserApi } from '~/api/user'
+import type { PointsLog } from '~/types/user'
 
 const userApi = useUserApi()
 const { user } = useUser()
 
 // 统计数据
+// 目前后端只提供积分余额这一项（getIntegral）。
+// 此前这里还声明了 order_count / cost_points，但没有任何接口赋值，
+// 界面上却把它们当成真实数据渲染成恒为 0 的「已购应用 / 消费总计」。
+// 在后端提供对应统计接口之前，不要用占位数字冒充数据。
 const statsData = ref({
-  points_balance: 0,
-  order_count: 0,
-  cost_points: 0
+  points_balance: 0
 })
 const statsLoading = ref(false)
 
@@ -63,27 +65,17 @@ function getOperateStyle(type: number) {
 
 // 统计卡片配置
 const stats = computed(() => [{
-  label: '已购应用',
-  value: statsData.value.order_count,
-  icon: 'i-lucide-package',
-  bgColor: 'bg-blue-50 dark:bg-blue-950/20',
-  iconColor: 'text-blue-400'
-}, {
   label: '账户余额',
   value: statsData.value.points_balance,
   icon: 'i-lucide-wallet',
   bgColor: 'bg-emerald-50 dark:bg-emerald-950/20',
   iconColor: 'text-emerald-400'
-}, {
-  label: '消费总计',
-  value: statsData.value.cost_points,
-  icon: 'i-lucide-trending-up',
-  bgColor: 'bg-amber-50 dark:bg-amber-950/20',
-  iconColor: 'text-amber-400'
 }])
 
+// 快捷入口
+// 注意：只保留指向真实页面的链接。
+// 「我的应用」原本指向 /personal/apps，但该页面并不存在，点了就是 404。
 const shortcuts = [
-  { label: '我的应用', icon: 'i-lucide-package', to: '/personal/apps', bgColor: 'bg-blue-50 dark:bg-blue-900/20', iconColor: 'text-blue-400', desc: '管理已购应用' },
   { label: '充值中心', icon: 'i-lucide-credit-card', to: '/personal/recharge', bgColor: 'bg-emerald-50 dark:bg-emerald-900/20', iconColor: 'text-emerald-400', desc: '账户余额充值' },
   { label: '账单记录', icon: 'i-lucide-receipt', to: '/personal/bills', bgColor: 'bg-amber-50 dark:bg-amber-900/20', iconColor: 'text-amber-400', desc: '查看消费明细' },
   { label: '个人设置', icon: 'i-lucide-settings', to: '/personal/settings', bgColor: 'bg-gray-100 dark:bg-gray-800/50', iconColor: 'text-gray-400', desc: '账号安全设置' }
@@ -131,7 +123,7 @@ const shortcuts = [
     </div>
 
     <!-- Stats Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    <div class="grid grid-cols-1 gap-4">
       <UCard
         v-for="(stat, index) in stats"
         :key="index"

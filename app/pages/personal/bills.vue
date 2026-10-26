@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useUserApi } from '@/api/user'
-import type { PointsLog } from '@/types/user'
+import { useUserApi } from '~/api/user'
+import type { PointsLog } from '~/types/user'
 
 useHead({
   title: '我的账单'

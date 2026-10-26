@@ -44,7 +44,16 @@ const items = computed(() => [{
 }])
 
 // 移动端用户菜单项
-const mobileMenuItems = [
+// 既有跳转项(to)，也有纯操作项(onClick)。此前统一按 NuxtLink 渲染，
+// 导致「清除缓存」拿到 undefined 的 to，既不会触发回调，还产生重复 key。
+interface MobileMenuItem {
+  label: string
+  icon: string
+  to?: string
+  onClick?: () => void | Promise<void>
+}
+
+const mobileMenuItems: MobileMenuItem[] = [
   { label: '用户中心', icon: 'i-lucide-layout-dashboard', to: '/personal' },
   { label: '个人设置', icon: 'i-lucide-settings', to: '/personal/settings' },
   { label: '清除缓存', icon: 'i-lucide-trash-2', onClick: handleClearCache }
@@ -194,18 +203,32 @@ const userMenuItems = computed(() => [[
         <USeparator class="my-3" />
 
         <div class="space-y-1">
-          <NuxtLink
+          <template
             v-for="item in mobileMenuItems"
-            :key="item.to"
-            :to="item.to"
-            class="flex items-center gap-3 px-2.5 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            :key="item.label"
           >
-            <UIcon
-              :name="item.icon"
-              class="w-5 h-5 text-gray-500"
+            <UButton
+              v-if="item.onClick"
+              :label="item.label"
+              :icon="item.icon"
+              color="neutral"
+              variant="ghost"
+              block
+              class="justify-start px-2.5"
+              @click="item.onClick"
             />
-            <span class="text-gray-700 dark:text-gray-200">{{ item.label }}</span>
-          </NuxtLink>
+            <NuxtLink
+              v-else
+              :to="item.to"
+              class="flex items-center gap-3 px-2.5 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              <UIcon
+                :name="item.icon"
+                class="w-5 h-5 text-gray-500"
+              />
+              <span class="text-gray-700 dark:text-gray-200">{{ item.label }}</span>
+            </NuxtLink>
+          </template>
         </div>
 
         <USeparator class="my-3" />

@@ -20,6 +20,23 @@ export interface LoginParams {
   [key: string]: unknown
 }
 
+// 手机验证码发送参数
+export interface SendPhoneCodeParams {
+  mobile: string
+  code: string
+  uuid: string
+  [key: string]: unknown
+}
+
+// 手机验证码登录参数
+export interface PhoneLoginParams {
+  mobile: string
+  mobile_code: string
+  code?: string
+  uuid?: string
+  [key: string]: unknown
+}
+
 // 重置密码参数类型
 export interface ResetPasswordParams {
   email: string

@@ -1,0 +1,19 @@
+# 统一使用 LF，与 .editorconfig 的 end_of_line = lf 保持一致
+# 避免 Windows 下 core.autocrlf 把仓库内的 LF 改写成 CRLF
+* text=auto eol=lf
+
+# 二进制资源不参与换行符转换与差异对比
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.mp4 binary
+*.webm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.sqlite binary

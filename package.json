@@ -1,5 +1,5 @@
 {
-  "name": "nuxt-app",
+  "name": "saiuser-nuxt",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,14 +12,9 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.82",
-    "@iconify-json/simple-icons": "^1.2.63",
-    "@nuxt/content": "^3.9.0",
-    "@nuxt/image": "^2.0.0",
     "@nuxt/ui": "^4.3.0",
-    "@nuxtjs/content": "^0.3.0",
-    "@standard-schema/spec": "^1.1.0",
+    "@nuxtjs/mdc": "^0.23.2",
     "@vueuse/nuxt": "^14.1.0",
-    "better-sqlite3": "^12.5.0",
     "nuxt": "^4.2.2",
     "zod": "^4.2.1"
   },

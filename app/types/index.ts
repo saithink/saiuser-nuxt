@@ -27,5 +27,5 @@ export interface BaseRecord {
 export interface PageParams {
   page?: number
   limit?: number
-  [key?: string]: unknown
+  [key: string]: unknown
 }

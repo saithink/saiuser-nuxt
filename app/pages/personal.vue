@@ -1,29 +1,15 @@
 <script setup lang="ts">
+definePageMeta({
+  // 登录态校验交给路由中间件，避免渲染出「未登录」外壳后再跳转
+  middleware: 'auth'
+})
+
 useHead({
   title: '用户中心'
 })
 
 const route = useRoute()
-const toast = useToast()
-const { user, fetchUserInfo, logout, getToken } = useUser()
-
-// 页面加载时检查登录状态并获取用户信息
-onMounted(async () => {
-  // 检查是否有 token
-  if (!getToken()) {
-    toast.add({
-      title: '请先登录',
-      description: '您需要登录后才能访问用户中心',
-      color: 'warning',
-      icon: 'i-lucide-alert-triangle'
-    })
-    navigateTo('/login')
-    return
-  }
-
-  // 获取用户信息
-  await fetchUserInfo()
-})
+const { user, logout } = useUser()
 
 const links = [{
   label: '用户中心',

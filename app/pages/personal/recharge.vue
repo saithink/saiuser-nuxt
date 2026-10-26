@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { RechargeResponse } from '@/types/user'
 import { useUserApi } from '~/api/user'
 
 const userApi = useUserApi()
@@ -8,9 +7,6 @@ const selectedAmount = ref(100)
 const customAmount = ref('')
 const isCustom = ref(false)
 const paymentMethod = ref('alipay')
-const showPayModal = ref(false)
-const payOrder = ref<RechargeResponse | null>(null)
-const loading = ref(false)
 
 // 计算实际支付金额
 const actualAmount = computed(() => {
@@ -190,7 +186,6 @@ const { data: pointsLogs } = await userApi.getPointsLogs({ operate_type: 1, limi
                   color="primary"
                   variant="soft"
                   class="px-8"
-                  :loading="loading"
                   @click="handleRecharge"
                 >
                   <UIcon
@@ -293,51 +288,5 @@ const { data: pointsLogs } = await userApi.getPointsLogs({ operate_type: 1, limi
         </div>
       </div>
     </div>
-
-    <UModal
-      v-model:open="showPayModal"
-      :dismissible="false"
-    >
-      <template #content>
-        <UCard class="ring-1 ring-gray-100 dark:ring-gray-800">
-          <template #header>
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-gray-800 dark:text-gray-200">
-                扫码支付
-              </h3>
-              <UButton
-                color="neutral"
-                variant="ghost"
-                icon="i-lucide-x"
-                @click="showPayModal = false"
-              />
-            </div>
-          </template>
-          <div class="flex flex-col items-center justify-center py-6">
-            <p class="text-gray-500 mb-4">
-              请使用 {{ paymentMethod === 'alipay' ? '支付宝' : '微信' }} 扫一扫
-            </p>
-            <div class="p-2 border border-gray-100 rounded-xl mb-4 bg-white">
-              <img
-                class="w-48 h-48 object-contain"
-                :src="'https://api.pwmqr.com/qrcode/create/?url=' + payOrder?.pay_url"
-                alt="支付二维码"
-              >
-            </div>
-            <div class="text-center">
-              <p class="text-2xl font-bold text-primary-600">
-                ¥ {{ actualAmount.toFixed(2) }}
-              </p>
-              <p class="text-xs text-gray-400 mt-2">
-                订单号：{{ payOrder?.order_no }}
-              </p>
-              <p class="text-xs text-gray-400">
-                过期时间：{{ payOrder?.pay_url_expire }}
-              </p>
-            </div>
-          </div>
-        </UCard>
-      </template>
-    </UModal>
   </div>
 </template>

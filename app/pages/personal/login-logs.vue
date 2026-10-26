@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useUserApi } from '@/api/user'
-import type { LoginLog } from '@/types/user'
+import { useUserApi } from '~/api/user'
+import type { LoginLog } from '~/types/user'
 
 useHead({
   title: '登录日志'
